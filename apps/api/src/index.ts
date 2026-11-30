@@ -1,4 +1,4 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import http from 'http';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -89,6 +89,19 @@ app.use('/api/v1', evaluationRouter);
 // Global 404 handler
 app.use((req: Request, res: Response) => {
   res.status(404).json({ success: false, message: 'Route not found' });
+});
+
+// Global Error handler (Guarantees all unhandled API errors return JSON, never HTML)
+app.use((err: any, req: Request, res: Response, next: NextFunction) => {
+  console.error('Unhandled API Error:', err);
+  if (res.headersSent) {
+    return next(err);
+  }
+  const status = typeof err.status === 'number' ? err.status : typeof err.statusCode === 'number' ? err.statusCode : 500;
+  return res.status(status).json({
+    success: false,
+    message: err.message || 'เกิดข้อผิดพลาดภายในเซิร์ฟเวอร์',
+  });
 });
 
 import { exec } from 'child_process';

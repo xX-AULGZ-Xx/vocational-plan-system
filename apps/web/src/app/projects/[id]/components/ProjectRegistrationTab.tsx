@@ -43,6 +43,7 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { showAlert } from '@/lib/sweetalert';
+import { parseJsonResponse } from '@/lib/api-client';
 import CertificateRenderer, {
   CertificateConfig,
   CertificateAttendeeData,
@@ -465,16 +466,20 @@ export default function ProjectRegistrationTab({
         body: formData,
       });
 
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการอัปโหลดภาพพื้นหลัง');
       if (data.success && data.data?.background_image) {
         setStudioConfig((prev) => ({
           ...prev,
           background_image: data.data.background_image,
         }));
         onRefresh();
+        showAlert.success('สำเร็จ', 'อัปโหลดภาพพื้นหลังเกียรติบัตรเรียบร้อยแล้ว');
+      } else {
+        showAlert.error('อัปโหลดไม่สำเร็จ', data.message || 'ไม่สามารถอัปโหลดภาพพื้นหลังได้');
       }
-    } catch (err) {
+    } catch (err: any) {
       console.error(err);
+      showAlert.error('เกิดข้อผิดพลาด', err.message || 'เกิดข้อผิดพลาดในการอัปโหลดภาพพื้นหลัง');
     } finally {
       setUploadingBg(false);
     }

@@ -18,6 +18,9 @@ if (!fs.existsSync(CERT_BG_DIR)) {
 // Multer storage for certificate backgrounds and signature stamps
 const certStorage = multer.diskStorage({
   destination: (req, file, cb) => {
+    if (!fs.existsSync(CERT_BG_DIR)) {
+      fs.mkdirSync(CERT_BG_DIR, { recursive: true });
+    }
     cb(null, CERT_BG_DIR);
   },
   filename: (req, file, cb) => {
@@ -39,6 +42,36 @@ const uploadCert = multer({
     }
   },
 });
+
+const handleUploadCertBg = (req: any, res: any, next: any) => {
+  uploadCert.single('background_file')(req, res, (err: any) => {
+    if (err) {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ success: false, message: 'ไฟล์ภาพพื้นหลังมีขนาดใหญ่เกินไป (จำกัดไม่เกิน 15MB)' });
+        }
+        return res.status(400).json({ success: false, message: `ข้อผิดพลาดในการอัปโหลด: ${err.message}` });
+      }
+      return res.status(400).json({ success: false, message: err.message || 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ' });
+    }
+    next();
+  });
+};
+
+const handleUploadCertSig = (req: any, res: any, next: any) => {
+  uploadCert.single('signature_file')(req, res, (err: any) => {
+    if (err) {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ success: false, message: 'ไฟล์ภาพลายเซ็นมีขนาดใหญ่เกินไป (จำกัดไม่เกิน 15MB)' });
+        }
+        return res.status(400).json({ success: false, message: `ข้อผิดพลาดในการอัปโหลด: ${err.message}` });
+      }
+      return res.status(400).json({ success: false, message: err.message || 'เกิดข้อผิดพลาดในการอัปโหลดรูปภาพ' });
+    }
+    next();
+  });
+};
 
 // Helper to safely parse JSON dynamic_data
 function parseDynamicData(dynamicData: any): any {
@@ -777,7 +810,7 @@ router.post('/:id/registration-settings', authenticate, async (req: AuthRequest,
 });
 
 // POST /api/v1/projects/:id/certificate/upload-bg (Upload custom certificate background)
-router.post('/:id/certificate/upload-bg', authenticate, uploadCert.single('background_file'), async (req: AuthRequest, res: Response) => {
+router.post('/:id/certificate/upload-bg', authenticate, handleUploadCertBg, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const projectId = BigInt(id);
@@ -824,7 +857,7 @@ router.post('/:id/certificate/upload-bg', authenticate, uploadCert.single('backg
 });
 
 // POST /api/v1/projects/:id/certificate/upload-signature (Upload signatory signature stamp)
-router.post('/:id/certificate/upload-signature', authenticate, uploadCert.single('signature_file'), async (req: AuthRequest, res: Response) => {
+router.post('/:id/certificate/upload-signature', authenticate, handleUploadCertSig, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const { signatory_index = '1' } = req.body;

@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useSettings } from '@/lib/settings-context';
 import { useNotifications } from '@/lib/notification-context';
 import { showAlert } from '@/lib/sweetalert';
+import { parseJsonResponse } from '@/lib/api-client';
 import A4DocumentPreview, { ProjectFormData } from '@/components/preview/A4DocumentPreview';
 import ProjectSummaryModal from '@/components/reports/ProjectSummaryModal';
 import ProjectSummaryTab from '@/components/reports/ProjectSummaryTab';
@@ -153,7 +154,7 @@ export default function ProjectDetailPage() {
       if (token) headers['Authorization'] = `Bearer ${token}`;
 
       const res = await fetch(`/api/v1/projects/${projectId}`, { headers });
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการโหลดข้อมูลโครงการ');
       if (data.success) {
         setProject(data.data);
       }
@@ -210,7 +211,7 @@ export default function ProjectDetailPage() {
         })
       });
 
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการสร้างตัวอย่างเอกสาร');
       if (data.success && data.download_url) {
         window.location.href = data.download_url;
       } else {
@@ -232,7 +233,7 @@ export default function ProjectDetailPage() {
           Authorization: `Bearer ${token}`,
         },
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการยื่นเสนอโครงการ');
       if (!data.success) throw new Error(data.message);
       setActionMsg('ยื่นเสนอโครงการเพื่อขออนุมัติเรียบร้อยแล้ว');
       fetchProject();
@@ -266,7 +267,7 @@ export default function ProjectDetailPage() {
         }),
       });
 
-      const resData = await res.json();
+      const resData = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการดำเนินการพิจารณา');
       if (!resData.success) {
         throw new Error(resData.message || 'ดำเนินการไม่สำเร็จ');
       }
@@ -287,6 +288,14 @@ export default function ProjectDetailPage() {
     const file = e.target.files?.[0];
     if (!file || !project) return;
 
+    // Validate client-side file size first (25MB)
+    const MAX_DOC_SIZE = 25 * 1024 * 1024;
+    if (file.size > MAX_DOC_SIZE) {
+      showAlert.error('ไฟล์มีขนาดใหญ่เกินไป', `ไฟล์ "${file.name}" มีขนาด ${(file.size / (1024 * 1024)).toFixed(1)}MB ซึ่งเกินขีดจำกัด 25MB`);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      return;
+    }
+
     setUploadingDoc(true);
     setDocUploadMsg(null);
 
@@ -299,13 +308,13 @@ export default function ProjectDetailPage() {
         headers: { Authorization: `Bearer ${token}` },
         body: formData,
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์');
       if (data.success) {
         showAlert.success('อัปโหลดสำเร็จ', `อัปโหลดไฟล์ "${file.name}" เรียบร้อยแล้ว`);
         setDocUploadMsg({ type: 'success', text: `อัปโหลดไฟล์ "${file.name}" เรียบร้อยแล้ว` });
         fetchProject();
       } else {
-        showAlert.error('อัปโหลดไม่สำเร็จ', data.message);
+        showAlert.error('อัปโหลดไม่สำเร็จ', data.message || 'ไม่สามารถอัปโหลดไฟล์ได้');
         setDocUploadMsg({ type: 'error', text: data.message || 'อัปโหลดไม่สำเร็จ' });
       }
     } catch (err: any) {
@@ -325,15 +334,15 @@ export default function ProjectDetailPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการลบไฟล์');
       if (data.success) {
         showAlert.success('ลบไฟล์เรียบร้อยแล้ว');
         fetchProject();
       } else {
-        showAlert.error('ลบไม่สำเร็จ', data.message);
+        showAlert.error('ลบไม่สำเร็จ', data.message || 'ไม่สามารถลบไฟล์ได้');
       }
-    } catch (err) {
-      showAlert.error('ข้อผิดพลาด', 'เกิดข้อผิดพลาดในการลบไฟล์');
+    } catch (err: any) {
+      showAlert.error('ข้อผิดพลาด', err.message || 'เกิดข้อผิดพลาดในการลบไฟล์');
     }
   };
 
@@ -351,15 +360,15 @@ export default function ProjectDetailPage() {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
-      const data = await res.json();
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการลบโครงการ');
       if (data.success) {
         await showAlert.success('ลบโครงการเรียบร้อยแล้ว');
         router.push('/my-projects');
       } else {
         showAlert.error('ลบไม่สำเร็จ', data.message);
       }
-    } catch (err) {
-      showAlert.error('ข้อผิดพลาด', 'เกิดข้อผิดพลาดในการลบโครงการ');
+    } catch (err: any) {
+      showAlert.error('ข้อผิดพลาด', err.message || 'เกิดข้อผิดพลาดในการลบโครงการ');
     }
   };
 
@@ -797,7 +806,7 @@ export default function ProjectDetailPage() {
                                 },
                                 body: JSON.stringify({ execution_status: st.id }),
                               });
-                              const data = await res.json();
+                              const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการปรับสถานะ');
                               if (!data.success) throw new Error(data.message);
                               setActionMsg(data.message);
                               fetchProject();
@@ -2019,7 +2028,7 @@ export default function ProjectDetailPage() {
                         }),
                       });
 
-                      const data = await res.json();
+                      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการบันทึกข้อมูล');
                       if (!data.success) throw new Error(data.message);
 
                       setShowExecutionModal(false);

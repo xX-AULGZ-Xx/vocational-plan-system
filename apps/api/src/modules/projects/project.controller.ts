@@ -28,10 +28,13 @@ if (!fs.existsSync(EXPORTS_DIR)) {
 // Multer setup for scanned files & project documents (PDF, images, docx)
 const docStorage = multer.diskStorage({
   destination: (req, file, cb) => {
+    if (!fs.existsSync(DOCUMENTS_DIR)) {
+      fs.mkdirSync(DOCUMENTS_DIR, { recursive: true });
+    }
     cb(null, DOCUMENTS_DIR);
   },
   filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
+    const ext = path.extname(file.originalname) || '';
     const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1e9);
     cb(null, `doc-${uniqueSuffix}${ext}`);
   },
@@ -41,6 +44,21 @@ const uploadDoc = multer({
   storage: docStorage,
   limits: { fileSize: 25 * 1024 * 1024 }, // 25MB limit for high-res scanned PDFs
 });
+
+const handleUploadDoc = (req: any, res: any, next: any) => {
+  uploadDoc.single('file')(req, res, (err: any) => {
+    if (err) {
+      if (err instanceof multer.MulterError) {
+        if (err.code === 'LIMIT_FILE_SIZE') {
+          return res.status(400).json({ success: false, message: 'ไฟล์มีขนาดใหญ่เกินไป (จำกัดสูงสุด 25MB)' });
+        }
+        return res.status(400).json({ success: false, message: `ข้อผิดพลาดในการอัปโหลดไฟล์: ${err.message}` });
+      }
+      return res.status(400).json({ success: false, message: err.message || 'เกิดข้อผิดพลาดในการอัปโหลดไฟล์' });
+    }
+    next();
+  });
+};
 
 function fixThaiEncoding(str: string): string {
   try {
@@ -1621,7 +1639,7 @@ router.post('/:id/submit', authenticate, async (req: AuthRequest, res: Response)
 // =========================================================================
 
 // POST /api/v1/projects/:id/documents (Upload scanned document or attachment)
-router.post('/:id/documents', authenticate, uploadDoc.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/:id/documents', authenticate, handleUploadDoc, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const projectId = BigInt(id);
@@ -1674,7 +1692,7 @@ router.post('/:id/documents', authenticate, uploadDoc.single('file'), async (req
 });
 
 // POST /api/v1/projects/:id/cover-image (Upload project summary cover image)
-router.post('/:id/cover-image', authenticate, uploadDoc.single('file'), async (req: AuthRequest, res: Response) => {
+router.post('/:id/cover-image', authenticate, handleUploadDoc, async (req: AuthRequest, res: Response) => {
   try {
     const { id } = req.params;
     const projectId = BigInt(id);

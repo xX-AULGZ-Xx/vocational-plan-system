@@ -115,3 +115,20 @@ npx prisma migrate deploy
    - รัน `npm install -g pnpm`
 3. **หน้าเว็บขึ้น 502 Bad Gateway**:
    - ตรวจสอบว่า Container หรือ Process Node.js กำลังรันอยู่หรือไม่ ด้วยคำสั่ง `docker compose ps` หรือ `pm2 status`
+4. **Error: `Unexpected token '<', '<!DOCTYPE '... is not valid JSON` หรืออัปโหลดไฟล์แนบ/PDF ไม่ผ่าน (413 Request Entity Too Large)**:
+   - เกิดจาก Nginx บน aaPanel จำกัดขนาดไฟล์อัปโหลดไว้ต่ำเกินไป (ค่าเริ่มต้น 1M หรือ 10M) ทำให้ Nginx บล็อกคำขอก่อนถึง Node.js และตอบกลับเป็น HTML error page
+   - **วิธีแก้ไขบน aaPanel**:
+     1. ไปที่เมนู **Website** ใน aaPanel -> คลิกชื่อเว็บของคุณ (เช่น `plan.cric.ac.th`)
+     2. ไปที่แท็บ **Config file**
+     3. เพิ่มบรรทัดนี้ลงในบล็อก `server { ... }`:
+        ```nginx
+        client_max_body_size 50m;
+        ```
+     4. ไปที่แท็บ **Reverse Proxy** -> คลิก **Edit/Config** ของ reverse proxy ที่สร้างไว้ แล้วเพิ่มบรรทัดนี้:
+        ```nginx
+        client_max_body_size 50m;
+        proxy_connect_timeout 300s;
+        proxy_send_timeout 300s;
+        proxy_read_timeout 300s;
+        ```
+     5. กด **Save** แล้วไปที่หน้า Service Nginx กด **Reload** (หรือรัน `nginx -s reload` ใน Terminal)
