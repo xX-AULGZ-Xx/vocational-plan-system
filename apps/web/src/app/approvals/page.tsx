@@ -7,6 +7,8 @@ import { useSettings } from '@/lib/settings-context';
 import { useNotifications } from '@/lib/notification-context';
 import AccessDenied from '@/components/common/AccessDenied';
 import ProjectQuickPreviewModal from '@/components/approvals/ProjectQuickPreviewModal';
+import SummarySubmittedBadge, { isSummarySubmitted } from '@/components/projects/SummarySubmittedBadge';
+import { parseJsonResponse } from '@/lib/api-client';
 import ModalPortal from '@/components/ui/ModalPortal';
 import {
   CheckSquare,
@@ -39,6 +41,7 @@ import {
   ExternalLink,
   Plus,
   Trash2,
+  FileCheck2,
 } from 'lucide-react';
 
 export default function ApprovalsPage() {
@@ -69,6 +72,7 @@ export default function ApprovalsPage() {
   const [trackingList, setTrackingList] = useState<any[]>([]);
   const [loadingTracking, setLoadingTracking] = useState(false);
   const [trackingFilterStatus, setTrackingFilterStatus] = useState<string>('ALL');
+  const [summarySubmittedFilter, setSummarySubmittedFilter] = useState<'ALL' | 'SUBMITTED' | 'NOT_SUBMITTED'>('ALL');
   const [updatingTrackingId, setUpdatingTrackingId] = useState<number | null>(null);
 
   // Routing flow state
@@ -217,6 +221,31 @@ export default function ApprovalsPage() {
       fetchTracking();
     } catch (err: any) {
       setMsg({ type: 'error', text: err.message || 'เกิดข้อผิดพลาดในการปรับสถานะ' });
+    } finally {
+      setUpdatingTrackingId(null);
+    }
+  };
+
+  const handleToggleSummarySubmitted = async (projectId: number, nextSubmitted: boolean) => {
+    setUpdatingTrackingId(projectId);
+    try {
+      const res = await fetch(`/api/v1/projects/${projectId}/summary-submitted`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          summary_submitted: nextSubmitted,
+        }),
+      });
+      const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการปรับสถานะส่งสรุปโครงการ');
+      if (!data.success) throw new Error(data.message);
+
+      setMsg({ type: 'success', text: data.message });
+      fetchTracking();
+    } catch (err: any) {
+      setMsg({ type: 'error', text: err.message || 'เกิดข้อผิดพลาดในการปรับสถานะส่งสรุปโครงการ' });
     } finally {
       setUpdatingTrackingId(null);
     }
@@ -897,20 +926,32 @@ export default function ApprovalsPage() {
               { key: 'approved', label: '๑. อนุมัติโครงการ', desc: 'ผอ. ลงนามอนุมัติแล้ว', count: countApproved, badgeColor: 'bg-emerald-100 text-emerald-800' },
               { key: 'permitted', label: '๒. อนุญาตดำเนินโครงการ', desc: 'ออกใบอนุญาต/เริ่มกิจกรรม', count: countPermitted, badgeColor: 'bg-indigo-100 text-indigo-800' },
               { key: 'in_progress', label: '๓. ดำเนินโครงการ', desc: 'อยู่ระหว่างจัดกิจกรรม', count: countOperating, badgeColor: 'bg-amber-100 text-amber-800' },
-              { key: 'completed', label: '๔. สรุปผลโครงการ', desc: 'ดำเนินงาน & ส่งสรุปแล้ว', count: countCompleted, badgeColor: 'bg-teal-100 text-teal-800' },
+              { key: 'completed', label: '๔. สรุปผลโครงการ', desc: 'จัดทำสรุปผลโครงการ', count: countCompleted, badgeColor: 'bg-teal-100 text-teal-800' },
             ];
+
+            const countSummarySubmitted = trackingList.filter((p) => isSummarySubmitted(p)).length;
+            const countSummaryNotSubmitted = trackingList.length - countSummarySubmitted;
 
             const filteredTracking = trackingList.filter(p => {
               let dyn = p.dynamic_data;
               if (typeof dyn === 'string') { try { dyn = JSON.parse(dyn); } catch(e){} }
               const sub = dyn?.execution_sub_status || (p.status === 'completed' ? 'completed' : p.status === 'in_progress' ? 'in_progress' : 'approved');
 
+              let matchStage = true;
               if (trackingFilterStatus === 'approved') {
-                return (sub === 'approved' || !dyn?.execution_sub_status) && p.status !== 'completed';
+                matchStage = (sub === 'approved' || !dyn?.execution_sub_status) && p.status !== 'completed';
+              } else if (trackingFilterStatus === 'permitted') {
+                matchStage = sub === 'permitted';
+              } else if (trackingFilterStatus === 'in_progress') {
+                matchStage = sub === 'in_progress' || (p.status === 'in_progress' && sub !== 'permitted');
+              } else if (trackingFilterStatus === 'completed') {
+                matchStage = sub === 'completed' || p.status === 'completed';
               }
-              if (trackingFilterStatus === 'permitted') return sub === 'permitted';
-              if (trackingFilterStatus === 'in_progress') return sub === 'in_progress' || (p.status === 'in_progress' && sub !== 'permitted');
-              if (trackingFilterStatus === 'completed') return sub === 'completed' || p.status === 'completed';
+
+              if (!matchStage) return false;
+
+              if (summarySubmittedFilter === 'SUBMITTED') return isSummarySubmitted(p);
+              if (summarySubmittedFilter === 'NOT_SUBMITTED') return !isSummarySubmitted(p);
               return true;
             });
 
@@ -949,6 +990,35 @@ export default function ApprovalsPage() {
                             {st.desc}
                           </p>
                         )}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Secondary Filter: Summary Submission Status */}
+                <div className="flex flex-wrap items-center gap-2 bg-white p-2.5 sm:px-3.5 rounded-theme border border-slate-200 shadow-2xs">
+                  <span className="text-[11px] font-bold text-slate-500 flex items-center gap-1 mr-1">
+                    <FileCheck2 className="w-3.5 h-3.5 text-violet-600" />
+                    <span>สถานะส่งสรุปโครงการ:</span>
+                  </span>
+                  {[
+                    { key: 'ALL', label: 'ทั้งหมด', count: trackingList.length, activeClass: 'bg-slate-800 text-white border-slate-800', idleClass: 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100' },
+                    { key: 'SUBMITTED', label: 'สรุปโครงการส่งแล้ว', count: countSummarySubmitted, activeClass: 'bg-violet-600 text-white border-violet-600', idleClass: 'bg-violet-50 text-violet-700 border-violet-200 hover:bg-violet-100' },
+                    { key: 'NOT_SUBMITTED', label: 'ยังไม่ส่งสรุป', count: countSummaryNotSubmitted, activeClass: 'bg-amber-600 text-white border-amber-600', idleClass: 'bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100' },
+                  ].map((chip) => {
+                    const isActive = summarySubmittedFilter === chip.key;
+                    return (
+                      <button
+                        key={chip.key}
+                        onClick={() => setSummarySubmittedFilter(chip.key as any)}
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition inline-flex items-center gap-1.5 ${
+                          isActive ? chip.activeClass : chip.idleClass
+                        }`}
+                      >
+                        <span>{chip.label}</span>
+                        <span className={`px-1.5 py-0.2 rounded-full text-[10px] ${isActive ? 'bg-white/20 text-white' : 'bg-white text-slate-700'}`}>
+                          {chip.count}
+                        </span>
                       </button>
                     );
                   })}
@@ -1063,6 +1133,7 @@ export default function ApprovalsPage() {
                                   ๔. สรุปผลโครงการ
                                 </span>
                               )}
+                              <SummarySubmittedBadge project={p} />
                               {dyn?.execution_status_updated_at && (
                                 <span className="text-[10px] text-slate-400">
                                   (อัปเดต {formatThaiDate(dyn.execution_status_updated_at)})
@@ -1144,6 +1215,26 @@ export default function ApprovalsPage() {
                                   สรุปผล
                                 </button>
                               </div>
+
+                              {/* Independent Summary Submitted Toggle */}
+                              {(() => {
+                                const submitted = isSummarySubmitted(p);
+                                return (
+                                  <button
+                                    onClick={() => handleToggleSummarySubmitted(Number(p.id), !submitted)}
+                                    disabled={isUpdating}
+                                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center justify-center gap-1.5 border transition shrink-0 ${
+                                      submitted
+                                        ? 'bg-violet-600 hover:bg-violet-700 text-white border-violet-600 shadow-2xs'
+                                        : 'bg-violet-50 hover:bg-violet-100 text-violet-700 border-violet-200'
+                                    } ${isUpdating ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    title={submitted ? 'คลิกเพื่อยกเลิกสถานะ "สรุปโครงการส่งแล้ว"' : 'คลิกเพื่อยืนยันว่า "สรุปโครงการส่งแล้ว"'}
+                                  >
+                                    <FileCheck2 className="w-3.5 h-3.5" />
+                                    <span>{submitted ? 'สรุปโครงการส่งแล้ว ✓' : 'สรุปโครงการส่งแล้ว'}</span>
+                                  </button>
+                                );
+                              })()}
 
                               <button
                                 onClick={() => setPreviewProject({ project: p, readOnly: true })}

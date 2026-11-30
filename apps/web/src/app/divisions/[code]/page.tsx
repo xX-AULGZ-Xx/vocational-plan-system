@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
 import { useNotifications } from '@/lib/notification-context';
 import { showAlert } from '@/lib/sweetalert';
+import SummarySubmittedBadge from '@/components/projects/SummarySubmittedBadge';
 import ModalPortal from '@/components/ui/ModalPortal';
 import {
   Building2,
@@ -486,9 +487,12 @@ export default function DivisionPage() {
                         <FileText className="w-3.5 h-3.5" /> แบบร่าง
                       </span>
                     ) : p.status === 'approved' || p.status === 'in_progress' || p.status === 'completed' ? (
-                      <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
-                        <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติแล้ว
-                      </span>
+                      <>
+                        <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5" /> อนุมัติแล้ว
+                        </span>
+                        <SummarySubmittedBadge project={p} size="xs" />
+                      </>
                     ) : p.status === 'revision_requested' ? (
                       <span className="flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 text-orange-700 border border-orange-200">
                         <AlertCircle className="w-3.5 h-3.5" /> ขอแก้ไข

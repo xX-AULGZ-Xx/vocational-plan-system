@@ -7,6 +7,7 @@ import { useAuth } from '@/lib/auth-context';
 import { useSettings } from '@/lib/settings-context';
 import { useNotifications } from '@/lib/notification-context';
 import { showAlert } from '@/lib/sweetalert';
+import SummarySubmittedBadge from '@/components/projects/SummarySubmittedBadge';
 import ModalPortal from '@/components/ui/ModalPortal';
 
 import {
@@ -785,6 +786,8 @@ export default function MyProjectsPage() {
                         <StepIcon className="w-3.5 h-3.5 shrink-0" />
                         <span>{stepInfo.label}</span>
                       </span>
+
+                      <SummarySubmittedBadge project={p} size="xs" />
 
                       {/* Ownership Tag for Head Dept & Admin */}
                       {(isHeadDept || isAdminOrPlanning) && projectScope === 'ALL' && (

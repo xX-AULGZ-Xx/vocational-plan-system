@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import ProjectQuickPreviewModal from '@/components/approvals/ProjectQuickPreviewModal';
+import SummarySubmittedBadge from '@/components/projects/SummarySubmittedBadge';
 import { useAuth } from '@/lib/auth-context';
 import { useSettings } from '@/lib/settings-context';
 import { useNotifications } from '@/lib/notification-context';
@@ -152,9 +153,12 @@ export default function DashboardPage() {
 
     if (isApproved) {
       return (
-        <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
-          อนุมัติแล้ว
-        </span>
+        <div className="inline-flex flex-wrap items-center justify-center gap-1">
+          <span className="px-2.5 py-1 text-xs font-semibold rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+            อนุมัติแล้ว
+          </span>
+          <SummarySubmittedBadge project={p} size="xs" />
+        </div>
       );
     }
     if (status === 'rejected' || p.approvals?.some((a: any) => a.status === 'REJECTED')) {

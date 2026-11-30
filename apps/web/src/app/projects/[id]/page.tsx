@@ -14,6 +14,7 @@ import ProjectSummaryTab from '@/components/reports/ProjectSummaryTab';
 import EvaluationTab from '@/components/evaluation/EvaluationTab';
 import ProjectRegistrationTab from './components/ProjectRegistrationTab';
 import ProjectChatTab from './components/ProjectChatTab';
+import SummarySubmittedBadge, { isSummarySubmitted } from '@/components/projects/SummarySubmittedBadge';
 import ModalPortal from '@/components/ui/ModalPortal';
 import {
   ArrowLeft,
@@ -47,6 +48,7 @@ import {
   PlayCircle,
   Award,
   MessageSquare,
+  FileCheck2,
 } from 'lucide-react';
 
 const formatThaiDate = (dateStr: string) => {
@@ -704,6 +706,7 @@ export default function ProjectDetailPage() {
                     </span>
                   );
                 })()}
+                <SummarySubmittedBadge project={project} size="xs" />
               </div>
 
               {parsedDynamicData?.execution_status_updated_at && (
@@ -827,6 +830,42 @@ export default function ProjectDetailPage() {
                           {st.label}
                         </button>
                       ))}
+
+                      {/* Independent Summary Submitted Toggle */}
+                      {(() => {
+                        const submitted = isSummarySubmitted(project);
+                        return (
+                          <button
+                            onClick={async () => {
+                              try {
+                                const res = await fetch(`/api/v1/projects/${project.id}/summary-submitted`, {
+                                  method: 'PATCH',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    Authorization: `Bearer ${token}`,
+                                  },
+                                  body: JSON.stringify({ summary_submitted: !submitted }),
+                                });
+                                const data = await parseJsonResponse(res, 'เกิดข้อผิดพลาดในการปรับสถานะส่งสรุปโครงการ');
+                                if (!data.success) throw new Error(data.message);
+                                setActionMsg(data.message);
+                                fetchProject();
+                              } catch (err: any) {
+                                showAlert.error('ผิดพลาด', err.message || 'เกิดข้อผิดพลาด');
+                              }
+                            }}
+                            className={`px-2.5 py-1 rounded text-[11px] font-bold transition inline-flex items-center gap-1 border ${
+                              submitted
+                                ? 'bg-violet-600 hover:bg-violet-700 text-white border-violet-600 shadow-2xs'
+                                : 'bg-violet-50 hover:bg-violet-100 text-violet-700 border-violet-200'
+                            }`}
+                            title={submitted ? 'คลิกเพื่อยกเลิกสถานะ "สรุปโครงการส่งแล้ว"' : 'คลิกเพื่อยืนยันว่า "สรุปโครงการส่งแล้ว"'}
+                          >
+                            <FileCheck2 className="w-3.5 h-3.5" />
+                            <span>{submitted ? 'สรุปโครงการส่งแล้ว ✓' : 'สรุปโครงการส่งแล้ว'}</span>
+                          </button>
+                        );
+                      })()}
                     </div>
                   )}
                 </div>

@@ -2570,5 +2570,104 @@ router.patch('/:id/execution-status', authenticate, async (req: AuthRequest, res
   }
 });
 
+// PATCH /api/v1/projects/:id/summary-submitted (Toggle independent "สรุปโครงการส่งแล้ว" status)
+router.patch('/:id/summary-submitted', authenticate, async (req: AuthRequest, res: Response) => {
+  try {
+    const { id } = req.params;
+    const { summary_submitted } = req.body;
+    const projectId = BigInt(id);
+
+    const userRole = String(req.user?.role || '');
+    const isPlannerOrAdmin = userRole === 'PLANNING_OFFICER' || userRole === 'ADMIN' || userRole === 'DIRECTOR';
+
+    if (!isPlannerOrAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'เฉพาะเจ้าหน้าที่งานแผนงาน ผู้อำนวยการ หรือผู้ดูแลระบบเท่านั้นที่สามารถปรับสถานะการส่งสรุปโครงการได้',
+      });
+    }
+
+    if (typeof summary_submitted !== 'boolean') {
+      return res.status(400).json({ success: false, message: 'ค่า summary_submitted ต้องเป็น boolean (true/false)' });
+    }
+
+    const project = await prisma.project.findUnique({
+      where: { id: projectId },
+      include: { leader: true },
+    });
+
+    if (!project) {
+      return res.status(404).json({ success: false, message: 'ไม่พบข้อมูลโครงการ' });
+    }
+
+    if (!['approved', 'in_progress', 'completed'].includes(project.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'สามารถระบุสถานะสรุปโครงการส่งแล้วได้เฉพาะโครงการที่ได้รับการอนุมัติแล้วเท่านั้น',
+      });
+    }
+
+    let dynamicDataObj: any = {};
+    if (project.dynamic_data) {
+      try {
+        dynamicDataObj = typeof project.dynamic_data === 'string' ? JSON.parse(project.dynamic_data) : project.dynamic_data;
+      } catch {
+        dynamicDataObj = {};
+      }
+    }
+
+    dynamicDataObj.summary_submitted = summary_submitted;
+    dynamicDataObj.summary_submitted_at = summary_submitted ? new Date().toISOString() : null;
+    dynamicDataObj.summary_submitted_by = summary_submitted ? (req.user?.full_name || userRole) : null;
+
+    const updated = await prisma.project.update({
+      where: { id: projectId },
+      data: {
+        dynamic_data: JSON.stringify(dynamicDataObj) as any,
+      },
+      include: {
+        department: { include: { division: true } },
+        leader: true,
+        timelines: true,
+      },
+    });
+
+    if (summary_submitted) {
+      try {
+        await notificationService.createNotification({
+          userId: project.leader_id,
+          title: `📄 ยืนยันรับสรุปโครงการ: "${project.title}"`,
+          message: `สถานะถูกบันทึกเป็น "สรุปโครงการส่งแล้ว" โดย ${req.user?.full_name || 'งานแผนงาน'}`,
+          type: NotificationType.PROJECT_APPROVED,
+          linkUrl: `/projects/${project.id}`,
+        });
+      } catch (err) {
+        console.error('Summary submitted notification error:', err);
+      }
+    }
+
+    try {
+      sseManager.broadcast('data_update', {
+        scope: 'PROJECTS',
+        action: 'SUMMARY_SUBMITTED_UPDATED',
+        projectId: project.id.toString(),
+        summary_submitted,
+        timestamp: new Date().toISOString(),
+      });
+    } catch (e) {}
+
+    return res.json({
+      success: true,
+      message: summary_submitted
+        ? 'บันทึกสถานะ "สรุปโครงการส่งแล้ว" เรียบร้อยแล้ว'
+        : 'ยกเลิกสถานะ "สรุปโครงการส่งแล้ว" เรียบร้อยแล้ว',
+      data: serializeBigInt(updated),
+    });
+  } catch (error: any) {
+    console.error('Update summary_submitted error:', error);
+    return res.status(500).json({ success: false, message: 'เกิดข้อผิดพลาดในการปรับสถานะสรุปโครงการส่งแล้ว', error: error.message });
+  }
+});
+
 export default router;
 
