@@ -288,10 +288,10 @@ export default function ProjectDetailPage() {
     const file = e.target.files?.[0];
     if (!file || !project) return;
 
-    // Validate client-side file size first (50MB)
-    const MAX_DOC_SIZE = 50 * 1024 * 1024;
+    // Validate client-side file size first (80MB)
+    const MAX_DOC_SIZE = 80 * 1024 * 1024;
     if (file.size > MAX_DOC_SIZE) {
-      showAlert.error('ไฟล์มีขนาดใหญ่เกินไป', `ไฟล์ "${file.name}" มีขนาด ${(file.size / (1024 * 1024)).toFixed(1)}MB ซึ่งเกินขีดจำกัด 50MB`);
+      showAlert.error('ไฟล์มีขนาดใหญ่เกินไป', `ไฟล์ "${file.name}" มีขนาด ${(file.size / (1024 * 1024)).toFixed(1)}MB ซึ่งเกินขีดจำกัด 80MB`);
       if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
