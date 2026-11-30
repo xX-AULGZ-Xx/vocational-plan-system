@@ -42,7 +42,7 @@ const docStorage = multer.diskStorage({
 
 const uploadDoc = multer({
   storage: docStorage,
-  limits: { fileSize: 25 * 1024 * 1024 }, // 25MB limit for high-res scanned PDFs
+  limits: { fileSize: 50 * 1024 * 1024 }, // 50MB limit for high-res scanned PDFs
 });
 
 const handleUploadDoc = (req: any, res: any, next: any) => {
@@ -50,7 +50,7 @@ const handleUploadDoc = (req: any, res: any, next: any) => {
     if (err) {
       if (err instanceof multer.MulterError) {
         if (err.code === 'LIMIT_FILE_SIZE') {
-          return res.status(400).json({ success: false, message: 'ไฟล์มีขนาดใหญ่เกินไป (จำกัดสูงสุด 25MB)' });
+          return res.status(400).json({ success: false, message: 'ไฟล์มีขนาดใหญ่เกินไป (จำกัดสูงสุด 50MB)' });
         }
         return res.status(400).json({ success: false, message: `ข้อผิดพลาดในการอัปโหลดไฟล์: ${err.message}` });
       }

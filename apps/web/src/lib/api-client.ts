@@ -20,7 +20,7 @@ export async function parseJsonResponse<T = any>(
   const text = await res.text().catch(() => '');
 
   if (res.status === 413) {
-    throw new Error('ไฟล์มีขนาดใหญ่เกินกว่าที่เซิร์ฟเวอร์อนุญาตให้อัปโหลด (ขนาดจำกัดไม่เกิน 25MB)');
+    throw new Error('ไฟล์มีขนาดใหญ่เกินกว่าที่เซิร์ฟเวอร์อนุญาตให้อัปโหลด (ขนาดจำกัดไม่เกิน 50MB)');
   }
   if (res.status === 502 || res.status === 504) {
     throw new Error('ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ปลายทางได้ในขณะนี้ (Bad Gateway / Timeout)');
